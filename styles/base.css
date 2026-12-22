@@ -1,0 +1,103 @@
+/* Taban ve ortak denetimler */
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  height: 100%;
+  scrollbar-gutter: stable;
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html.reading { overflow: hidden; scrollbar-gutter: auto; }
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 17px/1.45 var(--font);
+  letter-spacing: -0.012em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+img, svg { display: block; }
+
+button, input { font: inherit; letter-spacing: inherit; color: inherit; }
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+button:disabled { opacity: 0.3; cursor: default; }
+
+:focus { outline: none; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); outline-offset: 2px; }
+
+.icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Yuvarlak simge düğmesi */
+.round {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  transition: background-color 0.2s, opacity 0.2s;
+}
+.round:active { background: var(--fill-press); }
+.round[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+@media (hover: hover) {
+  .round:hover:not(:disabled, [aria-pressed="true"]) { background: var(--fill); }
+}
+
+/* Hap düğme */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-weight: 500;
+  transition: background-color 0.2s, transform 0.3s var(--ease);
+}
+.pill:active { background: var(--fill-press); transform: scale(0.97); }
+.pill.primary { background: var(--blue); color: #fff; }
+.pill.primary:hover { background: var(--blue-press); }
+.pill.danger { color: var(--red); }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

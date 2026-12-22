@@ -1,0 +1,51 @@
+/* Tasarım değişkenleri — renk, yazı, ölçü. Arayüzün tamamı buradan beslenir. */
+
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI Variable Text", system-ui, sans-serif;
+
+  --bg: #ffffff;
+  --surface: #f5f5f7;          /* zemin üstündeki sakin alan */
+  --raised: #ffffff;           /* menü, sayfa, uyarı */
+  --glass: rgba(255, 255, 255, 0.78);
+  --fill: rgba(0, 0, 0, 0.055);
+  --fill-press: rgba(0, 0, 0, 0.11);
+  --line: rgba(0, 0, 0, 0.1);
+
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  --ink-3: #a1a1a6;
+  --blue: #0071e3;
+  --blue-press: #0062c4;
+  --red: #d70015;
+
+  --scrim: rgba(0, 0, 0, 0.28);
+  --shadow-cover: 0 1px 2px rgba(0, 0, 0, 0.12), 0 10px 24px -6px rgba(0, 0, 0, 0.22);
+  --shadow-float: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 40px rgba(0, 0, 0, 0.16);
+
+  --gutter: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --bar: 52px;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #000000;
+  --surface: #161617;
+  --raised: #1f1f21;
+  --glass: rgba(22, 22, 23, 0.76);
+  --fill: rgba(255, 255, 255, 0.1);
+  --fill-press: rgba(255, 255, 255, 0.18);
+  --line: rgba(255, 255, 255, 0.13);
+
+  --ink: #f5f5f7;
+  --ink-2: #98989d;
+  --ink-3: #6e6e73;
+  --red: #ff453a;
+
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-cover: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 10px 24px -6px rgba(0, 0, 0, 0.7);
+  --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 12px 40px rgba(0, 0, 0, 0.6);
+
+  color-scheme: dark;
+}

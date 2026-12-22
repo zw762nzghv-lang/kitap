@@ -1,35 +1,55 @@
 # Kütüphane
 
-Kişisel PDF kitaplığınız. Tamamen statik bir PWA — sunucu yok, hesap yok; kitaplarınız
-yalnızca kendi tarayıcınızda (IndexedDB) saklanır ve uygulama çevrimdışı da çalışır.
+Kişisel PDF kitaplığınız. Sunucu ve hesap yoktur; kitaplarınız yalnızca kendi
+tarayıcınızda (IndexedDB) saklanır ve uygulama çevrimdışı da çalışır.
 
 ## Özellikler
-- PDF + kapak görseliyle kitap ekleme (başlık dosya adından ön-doldurulur)
-- pdf.js ile **sürekli (yukarıdan aşağıya) kaydırmalı** okuma; kaldığınız sayfa
-  hatırlanır ("Devam et") ve kitabı yeniden açınca oraya konumlanır
-- Başlık/yazar arama, kitap düzenleme ve silme
-- **iOS tarzı arayüz**: sistem fontu, large-title navigasyon, alttan açılan sayfalar
-  (sheet), okuyucuya sağdan-içeri geçiş, safe-area (çentik/home-bar) desteği
-- Sistem görünümüne uyan açık/koyu tema (menüden değiştirilebilir)
-- Kapak yüklenmezse renkli tipografik placeholder kapak
-- **Yedekle / Geri Yükle**: tüm kitaplık (PDF'ler + kapaklar + okuma ilerlemesi)
-  tek bir `.klib` dosyasına dışa aktarılır ve geri yüklenir
+- **Tek adımda ekleme:** PDF'i seçin; başlık dosya adından, kapak ilk sayfadan gelir
+- **Kaldığınız yer:** son okuduğunuz kitap en üstte, kaldığınız sayfadan devam eder
+- **Sade okuyucu:** sürekli kaydırma, yakınlaştırma, gece okuma; sayfaya dokununca
+  denetimler gizlenir
+- Başlık ve yazar arama, düzenleme, silme, paylaşma
+- Sistem, açık ve koyu görünüm
+- **Yedekle / Geri Yükle:** PDF'ler, kapaklar ve okuma ilerlemesi tek bir `.klib` dosyasında
 
 ## Çalıştırma
-Statik dosyalardır; herhangi bir sunucuyla açın (service worker `file://` ile çalışmaz):
+Herhangi bir statik sunucu yeterlidir:
 
 ```bash
-python3 -m http.server 8090
+python -m http.server 8090
 # http://localhost:8090
 ```
 
-## GitHub Pages'e yayınlama
-Depoya push'layıp Settings → Pages → "Deploy from a branch" seçmeniz yeterli.
-Tüm yollar göreli olduğundan alt dizinde (`kullanici.github.io/depo/`) sorunsuz çalışır.
+GitHub Pages için depoyu gönderip Settings → Pages → "Deploy from a branch" seçin.
+Tüm yollar göreli olduğundan alt dizinde de çalışır.
+
+## Klasör düzeni
+```
+index.html              sayfa iskeleti ve simgeler
+sw.js                   çevrimdışı çalışma (kök dizinde durmalı)
+manifest.webmanifest    ana ekrana ekleme bilgileri
+assets/icons/           uygulama simgeleri
+assets/art/             boş kitaplık görseli
+styles/
+  tokens.css            renk, yazı ve ölçü değişkenleri
+  base.css              taban ve ortak düğmeler
+  library.css           kitaplık
+  reader.css            okuyucu
+  overlays.css          menü, pencere, bildirim
+scripts/
+  theme.js              görünüm tercihi
+  db.js                 IndexedDB katmanı
+  pdf.js                pdf.js yükleme ve sayfa çizimi
+  backup.js             .klib biçimi
+  ui.js                 bildirim, uyarı, menü
+  reader.js             okuyucu
+  library.js            kitaplık, ekleme ve düzenleme
+  app.js                başlangıç
+```
+Yeni bir dosya eklerseniz `sw.js` içindeki `PRECACHE` listesine yazıp `CACHE_NAME`
+sürümünü artırın.
 
 ## Önemli notlar
-- Veriler tarayıcıya bağlıdır: farklı tarayıcı/cihaz kitaplığı görmez. Taşımak için
-  **menü (⋮) → Yedekle** ile `.klib` dosyası alın, diğer cihazda **Geri Yükle** yapın.
-- Uygulama açılışta `navigator.storage.persist()` ister; yine de tek veri güvenceniz
-  düzenli yedek almaktır.
-- Tarayıcı verilerini ("site verileri" dahil) temizlerseniz kitaplık silinir.
+- Veriler tarayıcıya ve adrese bağlıdır: başka tarayıcı, cihaz ya da port kitaplığı
+  görmez. Taşımak için **Menü (⋯) → Yedekle**, diğer tarafta **Geri Yükle** kullanın.
+- Tarayıcının site verilerini temizlerseniz kitaplık silinir. Tek güvenceniz düzenli yedektir.

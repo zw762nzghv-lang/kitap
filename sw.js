@@ -2,23 +2,34 @@
    fontlar ilk kullanımda cache'lenir; sonrasında her şey çevrimdışı çalışır. */
 "use strict";
 
-const CACHE_NAME = "kutuphane-v9";
+const CACHE_NAME = "kutuphane-v11";
 
 const PRECACHE = [
   "./",
   "./index.html",
-  "./css/style.css",
-  "./js/db.js",
-  "./js/reader.js",
-  "./js/backup.js",
-  "./js/app.js",
   "./manifest.webmanifest",
-  "./icons/favicon.svg",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
+  "./styles/tokens.css",
+  "./styles/base.css",
+  "./styles/library.css",
+  "./styles/reader.css",
+  "./styles/overlays.css",
+  "./scripts/theme.js",
+  "./scripts/db.js",
+  "./scripts/pdf.js",
+  "./scripts/backup.js",
+  "./scripts/ui.js",
+  "./scripts/reader.js",
+  "./scripts/library.js",
+  "./scripts/app.js",
+  "./assets/icons/favicon.svg",
+  "./assets/icons/icon-192.png",
+  "./assets/icons/icon-512.png",
+  "./assets/icons/icon-maskable-512.png",
+  "./assets/icons/apple-touch-icon.png",
+  "./assets/art/bookshelf.svg",
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
-  "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600&display=swap",
+  "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap",
 ];
 
 // runtime'da cache'lenmesine izin verilen dış kaynaklar (font dosyaları vb.)

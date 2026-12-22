@@ -1,0 +1,142 @@
+/* Okuyucu: sayfa önde, denetimler sayfaya dokununca çekilir */
+
+.reader {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--surface);
+  color: var(--ink);
+  transform: translateY(100%);
+  visibility: hidden;
+  transition: transform 0.45s var(--ease), visibility 0s 0.45s;
+}
+.reader.open { transform: none; visibility: visible; transition-delay: 0s; }
+.reader.night { background: #000; }
+/* beyaz sayfanın üstünde koyu cam grileşmesin diye daha yoğun */
+[data-theme="dark"] .reader, .reader[data-theme="dark"] { --glass: rgba(28, 28, 30, 0.94); }
+
+.reader-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: center;
+  gap: 8px;
+  height: calc(var(--bar) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) calc(var(--gutter) - 11px) 0;
+  background: var(--glass);
+  border-bottom: 0.5px solid var(--line);
+}
+.reader-pager {
+  position: absolute;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%);
+}
+.reader-bar, .reader-pager {
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  transition: opacity 0.25s, visibility 0.25s;
+}
+.reader.quiet .reader-bar, .reader.quiet .reader-pager { opacity: 0; visibility: hidden; }
+
+.reader-title {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* gece okuma açıkken ay dolar */
+#night[aria-pressed="true"] .icon { fill: currentColor; }
+
+.reader-tools { display: flex; justify-self: end; }
+
+.page-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.page-count input {
+  width: 3.4em;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--ink);
+  font-size: 16px;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.page-count input::-webkit-inner-spin-button,
+.page-count input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* -webkit-overflow-scrolling kullanılmaz: iOS'ta büyük görüntülü kaydırma alanını
+   ayrı katmana taşır ve bellek yetmeyince içerik siyaha döner. */
+.reader-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: max-content;           /* yakınlaşınca sayfanın sol kenarı da erişilebilir kalır */
+  min-width: 100%;
+  padding: calc(var(--bar) + 16px + env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom));
+}
+.page {
+  position: relative;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 8px 28px rgba(0, 0, 0, 0.07);
+}
+.page img { width: 100%; height: 100%; }
+.page:not(.ready)::after {
+  content: attr(data-page);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #a1a1a6;
+  font-size: 15px;
+}
+/* Gece okuma: beyaz kâğıdı siyaha, yazıyı beyaza çevirir; renk tonu korunur */
+.night .page { background: #000; box-shadow: none; }
+.night .page img { filter: invert(1) hue-rotate(180deg); }
+
+.spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border: 2.5px solid rgba(142, 142, 147, 0.3);
+  border-top-color: #8e8e93;
+  border-radius: 50%;
+  opacity: 0;
+  animation: spin 0.8s linear infinite, appear 0.2s 0.2s forwards;
+}
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes appear { to { opacity: 1; } }
+
+@media (max-width: 480px) {
+  .reader-bar { grid-template-columns: 44px minmax(0, 1fr) auto; }
+}
