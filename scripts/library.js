@@ -52,7 +52,7 @@ const Library = (() => {
   const started = (b) => Boolean(b?.lastReadAt || b?.currentPage > 1 || b?.audio?.at);
   const finished = (b) => b.currentPage > 1 && b.totalPages > 0 && b.currentPage >= b.totalPages;
   const percent = (b) => {
-    if (b.lastReadAt || !b.audio?.at) return b.totalPages ? Math.max(1, Math.floor((b.currentPage / b.totalPages) * 100)) : 1;
+    if (b.lastReadAt || b.currentPage > 1 || !b.audio?.at) return b.totalPages ? Math.max(1, Math.floor((b.currentPage / b.totalPages) * 100)) : 1;
     const total = b.audio.total || b.audio.chapters.length || 1;
     return Math.max(1, Math.floor((b.audio.at.chapter / total) * 100));
   };
@@ -130,9 +130,11 @@ const Library = (() => {
     if (item.voice) book.audio = { ...item.voice, at: null };
     const again = books.find((b) => b.id === book.id);
     if (again) return again;
+    Progress.apply(book);
     await DB.putBook(book);
     books.push(book);
     item.book = book;
+    Cloud.queue();
     return book;
   }
 
@@ -354,6 +356,7 @@ const Library = (() => {
   /** Sunucuya bağlanınca ya da bağlantı kopunca çağrılır. */
   function shelfChanged() {
     if (!Profiles.current) return;
+    if (Shelf.state === "online") for (const book of books) if (started(book)) Listen.learn(book);
     if (Shelf.state === "offline" && view !== "downloads") {
       sent = true;
       view = "downloads";
@@ -499,7 +502,7 @@ const Library = (() => {
           ? el("p", { className: "slide-facts", textContent: voice.state === "queued" ? "Seslendirme sırada" : `Seslendiriliyor, %${voice.percent}` }) : null,
         item.entry?.ekleyen ? el("p", { className: "slide-facts", textContent: `Ekleyen: ${item.entry.ekleyen}` }) : null,
         open ? el("div", { className: "detail-progress" }, el("div", { className: "meter" }, fill),
-          el("small", { textContent: book.lastReadAt && item.pages ? `Sayfa ${book.currentPage} / ${item.pages}` : `%${percent(book)}` })) : null,
+          el("small", { textContent: (book.lastReadAt || book.currentPage > 1) && item.pages ? `Sayfa ${book.currentPage} / ${item.pages}` : `%${percent(book)}` })) : null,
         el("div", { className: "slide-actions" }, main, listen),
         el("div", { className: "acts" },
           act(listed(item) ? "check" : "plus", listed(item) ? "Listemde" : "Listem", () => toggleList(now())),
@@ -618,6 +621,11 @@ const Library = (() => {
     book.updatedAt = Date.now();
     await DB.putBook(book);
     Cloud.queue();
+  }
+
+  /** Kalınan yer gibi kendi eşitlemesi olan bilgiyi yalnızca cihaza yazar. */
+  async function persist(book) {
+    if (books.includes(book)) await DB.putBook(book);
   }
 
   function forget(book) {
@@ -865,13 +873,14 @@ const Library = (() => {
     }
     await load();
     Shelf.refresh();
+    Progress.push();
   }
 
   return {
     load, open, add, go, publish, titleFromFile, KINDS, plainCover, imageCover,
     edit: (entry) => edit(find(entry.id)),
     remove: (entry) => remove(find(entry.id)),
-    onPick, render, shelfChanged, touch, forget,
+    onPick, render, shelfChanged, touch, persist, forget,
     all: () => books,
     has: (book) => books.includes(book),
     onDevice: (book) => files.has(book.id),

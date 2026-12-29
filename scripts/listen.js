@@ -2,7 +2,8 @@
    cihaza indirir.
 
    book.audio = { job, state, percent, left, error, total,
-                  chapters: [{ title, seconds, size, file, saved }], at: { chapter, time } } */
+                  chapters: [{ title, seconds, size, file, saved }], at: { chapter, time, read? },
+                  pages: { bölümün dosyası: [[sayfa, saniye]] }, mapped: sayfaları bilinen bölüm sayısı } */
 "use strict";
 
 const Listen = (() => {
@@ -92,6 +93,27 @@ const Listen = (() => {
         Object.assign(a, fromJob(job, a));
       }
       if (JSON.stringify(book.audio) !== before) await persist(book);
+    }
+  }
+
+  /** Seste hangi sayfanın nerede okunduğunu öğrenir; çevrimdışıyken de kullanılsın diye kitapta durur. */
+  const learning = new Set();
+  async function learn(book) {
+    const job = Shelf.entries.find((e) => e.id === book.library)?.ses;
+    const a = book.audio;
+    if (!a || !job?.sayfali || job.id !== a.job || job.sayfali === a.mapped || learning.has(book)) return;
+    learning.add(book);
+    try {
+      const pages = await (await request(`/api/ses/${a.job}/sayfalar`)).json();
+      if (book.audio?.job !== job.id) return;
+      Object.assign(book.audio, fromJob(job, book.audio), { pages, mapped: job.sayfali });
+      Progress.align(book);
+      await persist(book);
+      refresh();
+    } catch (err) {
+      console.warn("Sesin sayfaları alınamadı:", err);
+    } finally {
+      learning.delete(book);
     }
   }
 
@@ -221,8 +243,10 @@ const Listen = (() => {
     if (!url && (book.audio.gone || !address())) return UI.toast("Bu bölüm cihazda yok.");
     if (playing?.url) URL.revokeObjectURL(playing.url);
     playing = { book, index, url };
+    if (!checking) use(book);
     audio.src = url || source(book, index);
-    if (time > 1) audio.addEventListener("loadedmetadata", () => { audio.currentTime = time; }, { once: true });
+    seeking = time > 1; // istenen dakikaya gidilmeden 0:00 kaydedilmesin
+    if (seeking) audio.addEventListener("loadedmetadata", () => { audio.currentTime = time; seeking = false; }, { once: true });
     bar.hidden = false;
     document.documentElement.classList.add("listening");
     $("player-title").textContent = chapter.title;
@@ -235,8 +259,32 @@ const Listen = (() => {
     }
   }
 
+  let seeking = false;
+  let checking = null; // sunucudaki yer sorulurken eski dakika üstüne yazılmasın
+  const use = (book) => Progress.use("audio", book, () => {
+    // başka cihazda ilerlemiş: duruyorsa kapanır, "Devam Et" yeni yerden başlatır
+    if (!audio.paused) return false;
+    checking = {};
+    stop();
+    checking = null;
+    setTimeout(Progress.push);
+    return false;
+  });
+
   /** Kaldığı yerden sürdürür ya da baştan başlar. */
   function resume(book) {
+    // telefon sesi ancak dokunuşla hemen başlatır; önce çalar, başka cihazda ilerlendiyse oraya atlar
+    const before = JSON.stringify(book.audio.at);
+    const mine = (checking = {});
+    Progress.use("audio", null);
+    Progress.fresh().then(() => {
+      if (checking !== mine) return;
+      checking = null;
+      if (playing?.book !== book) return;
+      use(book);
+      const now = book.audio?.at;
+      if (now && JSON.stringify(now) !== before) play(book, now.chapter, now.time);
+    });
     const at = book.audio.at;
     return play(book, Math.min(at?.chapter || 0, book.audio.chapters.length - 1), at?.time || 0);
   }
@@ -244,30 +292,43 @@ const Listen = (() => {
   const isPlaying = (book, index) => playing?.book === book && playing.index === index;
 
   function toggle(book, index) {
+    checking = null;
     if (isPlaying(book, index)) return audio.paused ? audio.play() : audio.pause();
     const at = book.audio.at;
     play(book, index, at?.chapter === index ? at.time : 0);
   }
 
-  function stop() {
-    savePosition();
+  function stop(save = true) {
+    if (save) savePosition();
+    else seeking = true; // duraklama eski yeri kaydetmesin
     request_++;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
     if (playing?.url) URL.revokeObjectURL(playing.url);
     playing = null;
+    Progress.use("audio", null);
+    Progress.push();
     bar.hidden = true;
     document.documentElement.classList.remove("listening");
     if (shown) renderSheet();
   }
 
+  /** Kitap başka yerden okunuyor: duran ses kapanır, sonra okunan yerden başlar. */
+  function release(book) {
+    if (playing?.book !== book) return true;
+    if (!audio.paused) return false;
+    stop(false);
+    return true;
+  }
+
   let savedAt = 0;
   function savePosition(time = audio.currentTime) {
-    if (!playing?.book.audio || !audio.duration) return;
+    if (checking || seeking || !playing?.book.audio || !audio.duration) return;
     savedAt = performance.now();
     playing.book.audio.at = { chapter: playing.index, time };
-    keep(playing.book).catch((err) => console.warn("Konum kaydedilemedi:", err));
+    Progress.mark(playing.book, "audio");
+    persist(playing.book).catch((err) => console.warn("Konum kaydedilemedi:", err));
   }
 
   function tick() {
@@ -322,14 +383,15 @@ const Listen = (() => {
     if (!playing) return;
     const { book, index } = playing;
     if (index + 1 < (book.audio?.chapters.length || 0)) play(book, index + 1);
-    else savePosition(0);
+    // kitap bitti: sayfası da sonda kalsın
+    else savePosition(book.audio?.pages ? Math.max(0, audio.duration - 5) : 0);
   });
   addEventListener("pagehide", () => savePosition());
 
   $("player-toggle").addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
   $("player-back").addEventListener("click", () => skip(-15));
   $("player-forward").addEventListener("click", () => skip(15));
-  $("player-close").addEventListener("click", stop);
+  $("player-close").addEventListener("click", () => stop());
   $("player-open").addEventListener("click", () => playing && open(playing.book));
   $("player-seek").addEventListener("input", (e) => {
     audio.currentTime = Number(e.target.value);
@@ -343,6 +405,8 @@ const Listen = (() => {
     renderSheet();
     if (!sheet.open) sheet.showModal();
     poll();
+    learn(book);
+    Progress.fresh().then(() => shown === book && renderSheet());
   }
   sheet.addEventListener("close", () => { shown = null; });
   $("listen-close").addEventListener("click", () => sheet.close());
@@ -430,6 +494,13 @@ const Listen = (() => {
         parts.push(el("div", { className: "listen-actions" },
           continues ? pill("Devam Et", "primary", () => resume(book)) : null,
           missing && !a.gone ? pill("Tümünü İndir", "", () => downloadAll(book)) : null));
+        if (continues) {
+          const page = Progress.pageOf(book);
+          const place = a.pages && Progress.soundOf(book, book.currentPage);
+          if (a.pages && !place) parts.push(note(`Okuduğunuz ${book.currentPage}. sayfa henüz seslendirilmedi.${page ? ` Ses ${page}. sayfadan sürer.` : ""}`));
+          else if (a.at.read) parts.push(note(`Okuduğunuz ${book.currentPage}. sayfadan başlar.`));
+          else if (page) parts.push(note(`Kaldığınız yer ${page}. sayfa.`));
+        }
         const count = ["running", "paused"].includes(a.state) && a.total ? ` ${a.chapters.length}/${a.total}` : "";
         parts.push(el("h3", { textContent: `Bölümler${count}` }),
           el("ol", { className: "chapters" }, ...a.chapters.map((c, i) => chapterRow(book, c, i))));
@@ -454,7 +525,7 @@ const Listen = (() => {
   }
 
   return {
-    leave, fromJob, downloadAll, sync, uploading: () => uploads.size > 0,
+    leave, learn, release, fromJob, downloadAll, sync, uploading: () => uploads.size > 0,
     open, status, ready, resume, poll, stopFor: (book) => playing?.book === book && stop(),
   };
 })();

@@ -36,6 +36,11 @@ const Server = (() => {
   const post = (path, data, timeout) =>
     request(path, { method: "POST", body: data instanceof Blob ? data : JSON.stringify(data ?? {}), timeout });
 
+  /** Sayfa kapanırken gönderilen küçük bilgi; yanıtı beklenmez. */
+  function beacon(path, data) {
+    if (link) fetch(link.address + path, { method: "POST", body: JSON.stringify(data), headers: headers(), keepalive: true }).catch(() => {});
+  }
+
   /** Büyük dosya gönderir; progress(yüzde) çağrılır. */
   function upload(path, blob, { extra, progress } = {}) {
     return new Promise((resolve, reject) => {
@@ -170,5 +175,5 @@ const Server = (() => {
     store();
   }
 
-  return { address, admin, request, post, upload, media, reason, limit, limitText, check, ask, invite, fromLocation, login, logout };
+  return { address, admin, request, post, beacon, upload, media, reason, limit, limitText, check, ask, invite, fromLocation, login, logout };
 })();

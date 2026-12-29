@@ -15,6 +15,8 @@ değilken kitaplar yalnızca tarayıcıda (IndexedDB) saklanır. İnternet yokke
 - **Listem:** her profilin sonra okumak için ayırdığı kitaplar
 - **Tek adımda ekleme:** PDF'i seçin; başlık dosya adından, kapak ilk sayfadan gelir
 - **Kaldığınız yer:** son okuduğunuz kitap vitrinde, kaldığınız sayfadan devam eder
+- **Her cihazda aynı yer:** sayfa ve dakika 10 saniyede bir sunucuya gider, başka cihazda oradan sürer
+- **Okurken dinlemeye geç:** ses okunan sayfadan başlar, kitap da dinlenen sayfadan açılır
 - **Sade okuyucu:** sürekli kaydırma, yakınlaştırma, gece okuma; sayfaya dokununca
   denetimler gizlenir
 - **Sesli kitap (isteğe bağlı):** kitabı sunucuda seslendirir ya da hazır MP3, M4A, WAV dosyalarını
@@ -65,6 +67,7 @@ scripts/
   shelf.js              sunucudaki ortak kütüphane ve bağlantı durumu
   server.js             davet, cihaz anahtarı ve sunucu istekleri
   listen.js             sesli kitap: gönderme, dinleme, indirme
+  progress.js           kalınan sayfa ve dakika, 10 saniyede bir sunucuya
   voice.js              hazır ses dosyası yükleme ve bölüm düzenleme
   admin.js              yönetici paneli
   profiles.js           profil seçme ve düzenleme

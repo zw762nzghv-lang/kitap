@@ -49,6 +49,7 @@ const Reader = (() => {
     view.classList.add("open");
     document.documentElement.classList.add("reading");
     $("library").inert = true;
+    const fresh = Progress.fresh();
     scroller.focus({ preventScroll: true });
 
     try {
@@ -58,6 +59,12 @@ const Reader = (() => {
       if (id !== session) return opened.close();
       pdf = opened;
 
+      // başka cihazda ilerlendiyse oradan sürer
+      await fresh;
+      if (id !== session) return;
+      Progress.align(book);
+      if (book.pos?.page?.heard) UI.toast(`Dinlerken kaldığınız ${book.currentPage}. sayfadan açıldı.`);
+      Progress.use("page", book, jump);
       const first = (await pdf.doc.getPage(1)).getViewport({ scale: 1 });
       if (id !== session) return;
 
@@ -76,7 +83,7 @@ const Reader = (() => {
         err.message === "pdfjs-unavailable"
           ? "Kitabı açmak için bir kez internete bağlanın."
           : Cloud.onServer(Profiles.current) && err.name !== "InvalidPDFException"
-            ? "Kitap açılamadı. Bu cihazda yoksa Tailscale'i açıp yeniden deneyin."
+            ? "Kitap açılamadı. Bu cihazda yoksa internete bağlanıp yeniden deneyin."
           : "Kitap açılamadı. Dosya bozuk olabilir."
       );
       close();
@@ -87,6 +94,8 @@ const Reader = (() => {
     if (!book) return;
     session++;
     flushSave();
+    Progress.use("page", null);
+    Progress.push();
     observer?.disconnect();
     for (const p of pages) p.job?.task?.cancel();
     pdf?.close();
@@ -242,6 +251,14 @@ const Reader = (() => {
     scrollToPage(target, near && !calm ? "smooth" : "instant");
   }
 
+  /** Bu kitap başka cihazda ilerlemiş: oraya geçer. */
+  function jump({ n }) {
+    if (!pages.length || clamp(n - 1) === current) return false;
+    goTo(n - 1);
+    UI.toast(`Diğer cihazda kaldığınız ${n}. sayfaya geçildi.`);
+    return true;
+  }
+
   function trackScroll() {
     if (!book || !pages.length || performance.now() < steering) return;
     const line = scroller.scrollTop + topInset() + 40;
@@ -258,7 +275,8 @@ const Reader = (() => {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     saveTimer = null;
-    Library.touch(book).catch((err) => console.error("İlerleme kaydedilemedi:", err));
+    Progress.mark(book, "page");
+    Library.persist(book).catch((err) => console.error("İlerleme kaydedilemedi:", err));
   }
 
   function setZoom(next) {

@@ -15,7 +15,7 @@ const Cloud = (() => {
   const onServer = (profile) => profile?.place === "server";
 
   const list = () => json("/api/profiller");
-  const stamp = (book) => book.updatedAt || book.lastReadAt || book.addedAt || 0;
+  const stamp = (book) => book.updatedAt || book.addedAt || 0;
   const open = (profile) => Profiles.current === profile;
   const booksOf = async (profile) =>
     open(profile) ? [...Library.all()] : (await DB.getAllBooks()).filter((b) => b.profile === profile.id);
@@ -56,9 +56,9 @@ const Cloud = (() => {
     }
     const cover = book.coverBlob?.size || 0;
     if (cover && remote?.cover !== cover) await post(`${url}/kapak`, book.coverBlob, 60000);
-    const { coverBlob, profile: _, audio, share, ...meta } = book;
+    const { coverBlob, profile: _, audio, share, pos, ...meta } = book;
     // hangi bölümlerin indirildiği cihaza özeldir
-    if (audio) meta.audio = { ...audio, chapters: audio.chapters.map(({ saved, ...c }) => c) };
+    if (audio) meta.audio = { ...audio, pages: undefined, mapped: undefined, chapters: audio.chapters.map(({ saved, ...c }) => c) };
     await post(url, JSON.stringify({ ...meta, updatedAt: stamp(book), pdf, cover }));
   }
 
@@ -81,11 +81,17 @@ const Cloud = (() => {
     }
     const saved = same ? book.audio.chapters.map((c) => c.saved) : [];
     const target = book || { profile: profile.id };
+    // kalınan yer ayrı eşitlenir (progress.js); kitabın bilgisi onu geri almasın
+    const at = same ? book.audio.at : audio?.at || null;
+    if (book) for (const field of ["currentPage", "lastReadAt"]) delete meta[field];
     Object.assign(target, meta, { coverBlob });
-    if (audio) target.audio = { ...audio, chapters: audio.chapters.map((c, i) => ({ ...c, saved: Boolean(saved[i]) })) };
+    if (audio) target.audio = { ...audio, at, ...(same && { pages: book.audio.pages, mapped: book.audio.mapped }), chapters: audio.chapters.map((c, i) => ({ ...c, saved: Boolean(saved[i]) })) };
     else delete target.audio;
     await DB.putBook(target);
-    if (!book && open(profile)) Library.all().push(target);
+    if (!book && open(profile)) {
+      Library.all().push(target);
+      Progress.apply(target);
+    }
   }
 
   const note = (profile, text) => {

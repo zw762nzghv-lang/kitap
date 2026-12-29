@@ -111,7 +111,10 @@ const Profiles = (() => {
       return Cloud.quietly(current);
     }
     await lookForOthers();
-    if (profiles.length && page.open && !draft.profile) page.close();
+    if (profiles.length && draft && !draft.profile) {
+      draft = null; // açılmakta olan "Profil Oluştur" da vazgeçsin
+      if (page.open) page.close();
+    }
     render();
   }
 
@@ -220,7 +223,9 @@ const Profiles = (() => {
     showFace();
     showName();
     showPlace();
+    const mineDraft = draft;
     return morph("push", from, big, () => {
+      if (draft !== mineDraft) return;
       Pin.close();
       showAvatars(false);
       if (!page.open) page.showModal();
