@@ -124,8 +124,11 @@ const Backup = (() => {
     for (const meta of header.books) {
       const pdf = take(meta.pdfSize, meta.pdfType || "application/pdf");
       const cover = meta.coverSize > 0 ? take(meta.coverSize, meta.coverType || "image/jpeg") : null;
+      // aynı kitap zaten varsa hazır sesi korunur; ses yedeğe girmez
+      const audio = meta.id ? (await DB.getBook(meta.id))?.audio : undefined;
       await DB.putBookWithFile(
         {
+          ...(audio && { audio }),
           id: meta.id || crypto.randomUUID(),
           title: meta.title || "Adsız",
           author: meta.author || "",

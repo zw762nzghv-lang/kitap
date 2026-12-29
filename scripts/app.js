@@ -14,6 +14,7 @@
   $("more").addEventListener("click", () => UI.openMenu($("more"), [
     themePicker(),
     el("hr"),
+    { label: "Seslendirme Sunucusu", icon: "listen", action: () => Listen.askAddress() },
     { label: "Yedekle", icon: "down", action: backup },
     { label: "Geri Yükle", icon: "restore", action: () => $("pick-backup").click() },
   ]));
@@ -74,7 +75,7 @@
   Library.onPick($("pick-backup"), importFile);
 
   // --- başlangıç ---
-  Library.load().catch((err) => {
+  Library.load().then(Listen.poll).catch((err) => {
     console.error("Kitaplar yüklenemedi:", err);
     UI.toast("Kitaplık açılamadı.");
   });

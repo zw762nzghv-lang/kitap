@@ -57,6 +57,8 @@ const Library = (() => {
     b.totalPages ? Math.max(1, Math.floor((b.currentPage / b.totalPages) * 100)) : 0;
 
   function statusText(b) {
+    const voice = Listen.status(b);
+    if (voice) return voice;
     if (finished(b)) return "Bitti";
     return started(b) && b.totalPages ? `%${percent(b)}` : "";
   }
@@ -87,6 +89,7 @@ const Library = (() => {
     button.setAttribute("aria-label", `${book.title} için seçenekler`);
     button.setAttribute("aria-haspopup", "true");
     button.addEventListener("click", () => UI.openMenu(button, [
+      { label: Listen.ready(book) ? "Dinle" : "Seslendir", icon: "listen", action: () => Listen.open(book) },
       { label: "Düzenle", icon: "edit", action: () => edit(book) },
       { label: "Paylaş", icon: "share", action: () => share(book) },
       { label: "Sil", icon: "trash", danger: true, action: () => remove(book) },
@@ -101,6 +104,13 @@ const Library = (() => {
     go.dataset.book = book.id;
     go.setAttribute("aria-label", `${book.title}, devam et`);
     cover.onclick = go.onclick = () => read(book);
+    let listen = null;
+    if (Listen.ready(book)) {
+      listen = el("button", { className: "pill", textContent: "Dinle" });
+      listen.setAttribute("aria-label", `${book.title}, dinle`);
+      listen.onclick = () => Listen.open(book);
+    }
+    const voice = Listen.status(book);
 
     const fill = el("i");
     fill.style.width = `${percent(book)}%`;
@@ -112,7 +122,8 @@ const Library = (() => {
       book.totalPages
         ? el("p", { className: "meter-text", textContent: `Sayfa ${book.currentPage} / ${book.totalPages}` })
         : null,
-      go);
+      voice ? el("p", { className: "meter-text", textContent: voice }) : null,
+      el("div", { className: "current-actions" }, go, listen));
     return [cover, text, moreButton(book, "round more")];
   }
 
@@ -158,11 +169,13 @@ const Library = (() => {
     });
     if (!ok) return;
     try {
-      await DB.deleteBook(book.id);
+      Listen.stopFor(book);
       books = books.filter((b) => b !== book);
+      await DB.deleteBook(book.id);
       render();
     } catch (err) {
       console.error("Silme hatası:", err);
+      await load();
       UI.toast("Kitap silinemedi.");
     }
   }
@@ -295,5 +308,5 @@ const Library = (() => {
     render();
   }
 
-  return { load, add, onPick };
+  return { load, add, onPick, render, all: () => books, has: (book) => books.includes(book) };
 })();

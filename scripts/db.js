@@ -3,9 +3,10 @@
 "use strict";
 
 const DB_NAME = "kutuphane";
-const DB_VERSION = 1;
-const STORE_BOOKS = "books"; // {id, title, author, coverBlob, currentPage, totalPages, addedAt, lastReadAt}
+const DB_VERSION = 2;
+const STORE_BOOKS = "books"; // {id, title, author, coverBlob, currentPage, totalPages, addedAt, lastReadAt, audio?}
 const STORE_FILES = "files"; // {id, pdf: Blob}
+const STORE_AUDIO = "audio"; // {id: "kitap/bölüm", book, audio: Blob}
 
 let _dbPromise = null;
 
@@ -21,8 +22,15 @@ function openDB() {
       if (!db.objectStoreNames.contains(STORE_FILES)) {
         db.createObjectStore(STORE_FILES, { keyPath: "id" });
       }
+      if (!db.objectStoreNames.contains(STORE_AUDIO)) {
+        db.createObjectStore(STORE_AUDIO, { keyPath: "id" }).createIndex("book", "book");
+      }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // yeni sürüm başka sekmede açılırsa yükseltmeyi engelleme
+      req.result.onversionchange = () => req.result.close();
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
   return _dbPromise;
@@ -46,6 +54,11 @@ function _reqValue(request, holder) {
     holder.__value = request.result;
   };
   return holder;
+}
+
+function _dropAudio(tx, bookId) {
+  const store = tx.objectStore(STORE_AUDIO);
+  store.index("book").getAllKeys(bookId).onsuccess = (e) => e.target.result.forEach((k) => store.delete(k));
 }
 
 const DB = {
@@ -92,9 +105,31 @@ const DB = {
   },
 
   deleteBook(id) {
-    return _tx([STORE_BOOKS, STORE_FILES], "readwrite", (tx) => {
+    return _tx([STORE_BOOKS, STORE_FILES, STORE_AUDIO], "readwrite", (tx) => {
       tx.objectStore(STORE_BOOKS).delete(id);
       tx.objectStore(STORE_FILES).delete(id);
+      _dropAudio(tx, id);
+      return {};
+    });
+  },
+
+  getAudio(id) {
+    return _tx(STORE_AUDIO, "readonly", (tx) =>
+      _reqValue(tx.objectStore(STORE_AUDIO).get(id), {})
+    );
+  },
+
+  putAudio(id, book, audio) {
+    return _tx(STORE_AUDIO, "readwrite", (tx) => {
+      tx.objectStore(STORE_AUDIO).put({ id, book, audio });
+      return {};
+    });
+  },
+
+  /** Kitabın cihaza indirilen bütün bölümlerini siler. */
+  deleteAudio(bookId) {
+    return _tx(STORE_AUDIO, "readwrite", (tx) => {
+      _dropAudio(tx, bookId);
       return {};
     });
   },
