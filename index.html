@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" class="gated">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kütüphane</title>
-  <meta name="description" content="Kişisel PDF kitaplığınız. Çevrimdışı çalışır, kitaplarınız cihazınızda kalır.">
+  <meta name="description" content="Kişisel PDF kitaplığınız. Çevrimdışı çalışır.">
   <meta name="theme-color" content="#ffffff">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,9 +17,12 @@
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/library.css">
+  <link rel="stylesheet" href="styles/detail.css">
   <link rel="stylesheet" href="styles/reader.css">
   <link rel="stylesheet" href="styles/overlays.css">
   <link rel="stylesheet" href="styles/listen.css">
+  <link rel="stylesheet" href="styles/profiles.css">
+  <link rel="stylesheet" href="styles/admin.css">
   <!-- Apple cihazlarda San Francisco kullanılır; Inter yalnızca diğerleri içindir -->
   <link rel="stylesheet" media="print" onload="this.media='all'"
         href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
@@ -47,45 +50,97 @@
     <symbol id="i-back15" viewBox="0 0 24 24"><path d="M4.750 7.750A8.500 8.500 0 1 1 3.500 12.500M4.250 3.500v4.750H9"/><text x="12" y="15.500" text-anchor="middle" font-size="7.500" font-weight="700" fill="currentColor" stroke="none">15</text></symbol>
     <symbol id="i-forward15" viewBox="0 0 24 24"><path d="M19.250 7.750A8.500 8.500 0 1 0 20.500 12.500M19.750 3.500v4.750H15"/><text x="12" y="15.500" text-anchor="middle" font-size="7.500" font-weight="700" fill="currentColor" stroke="none">15</text></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.500 12.750 4.250 4.250 8.750-9.500"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="12" cy="19" r="1.65"/></g></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.500 4.500h11v15.500L12 15.750 6.500 20Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m4 11 8-6.750L20 11v8.250h-5.500V14h-5v5.250H4Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.750C10 5.250 7 4.750 3.750 5v13c3.250-.25 6.250.25 8.250 1.750 2-1.500 5-2 8.250-1.750V5C17 4.750 14 5.250 12 6.750Zm0 0v13"/></symbol>
+    <symbol id="i-saved" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m8.250 12.250 2.750 2.750 5-5.500"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="i-below" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4.500" width="16" height="6.500" rx="2"/><rect x="4" y="13" width="16" height="6.500" rx="2"/><path d="M7.750 7.750h.01M7.750 16.250h.01"/></symbol>
+    <symbol id="i-admin" viewBox="0 0 24 24"><path d="M12 3.500 5 6v5.500c0 4.250 2.750 7.500 7 9 4.250-1.500 7-4.750 7-9V6Z"/><path d="m9 12 2.250 2.250L15.250 10"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.500 9A2.250 2.250 0 0 1 5.750 6.750h1.500L8.750 4.500h6.500l1.500 2.250h1.500A2.250 2.250 0 0 1 20.500 9v8.250a2.250 2.250 0 0 1-2.250 2.250H5.750a2.250 2.250 0 0 1-2.250-2.250Z"/><circle cx="12" cy="12.750" r="3.500"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20a7.500 7.500 0 0 1 15 0"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
 
-  <div id="library">
+  <!-- Kim okuyor? -->
+  <section class="gate" id="gate" aria-labelledby="gate-title">
+    <div class="gate-inner" id="gate-inner" hidden>
+      <h1 id="gate-title">Kim okuyor?</h1>
+      <ul class="gate-list" id="gate-list"></ul>
+      <button class="pill" id="gate-edit">Profilleri Düzenle</button>
+    </div>
+  </section>
+
+  <div id="library" data-view="home" inert>
     <header class="topbar" id="topbar">
-      <div class="topbar-inner">
-        <span class="topbar-title" aria-hidden="true">Kütüphane</span>
-        <button class="round" id="add" aria-label="Kitap ekle" title="Kitap ekle"><svg class="icon"><use href="#i-plus"/></svg></button>
-        <button class="round" id="more" aria-label="Menü" title="Menü" aria-haspopup="true"><svg class="icon"><use href="#i-more"/></svg></button>
-      </div>
+      <button class="round" id="more" aria-label="Menü" title="Menü" aria-haspopup="dialog"><svg class="icon"><use href="#i-menu"/></svg></button>
+      <button class="brand" id="home" aria-label="Kütüphane, ana sayfa">Kütüphane</button>
+      <button class="round" id="find" aria-label="Ara" title="Ara"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="round" id="mylist" aria-label="Listem" title="Listem"><svg class="icon"><use href="#i-bookmark"/></svg></button>
+      <button class="round" id="me" title="Profil değiştir"></button>
     </header>
 
     <main class="library">
-      <div class="heading">
-        <h1 id="title">Kütüphane</h1>
+      <section class="hero" id="hero" aria-label="Öne çıkan kitaplar" hidden><ul class="hero-strip" id="hero-strip"></ul></section>
+      <div class="hero-dots" id="hero-dots" hidden></div>
+
+      <div class="heading" id="heading" hidden>
+        <button class="round" id="back" aria-label="Ana sayfaya dön" title="Geri"><svg class="icon"><use href="#i-left"/></svg></button>
+        <h1 id="title"></h1>
         <label class="search" id="search-box" hidden>
           <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <span class="visually-hidden">Kitap veya yazar ara</span>
-          <input type="search" id="search" placeholder="Ara" autocomplete="off">
+          <span class="visually-hidden">Kitap, yazar veya tür ara</span>
+          <input type="search" id="search" placeholder="Kitap, yazar veya tür" autocomplete="off">
         </label>
       </div>
 
-      <section class="current" id="current" aria-label="Okumaya devam et" hidden></section>
+      <p class="cloud-note" id="cloud-note" role="status" hidden></p>
+      <div class="offline" id="offline" role="status" hidden>
+        <p id="offline-text"></p>
+        <button class="pill" id="offline-retry">Yeniden Dene</button>
+      </div>
 
-      <section id="shelf" hidden>
-        <h2 class="section-title" id="shelf-title">Kitaplar</h2>
-        <ul class="grid" id="grid"></ul>
-      </section>
-
+      <div id="rows"></div>
+      <div id="results"></div>
+      <div class="skeleton" id="skeleton" aria-label="Yükleniyor" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <p class="message" id="no-results" role="status" hidden></p>
 
       <section class="empty" id="empty" hidden>
         <img class="empty-art" src="assets/art/bookshelf.svg" width="480" height="240" alt="">
         <h2>İlk kitabınızı ekleyin.</h2>
-        <p>Bir PDF seçin, gerisi hazır. Kitaplarınız yalnızca bu cihazda saklanır.</p>
+        <p>Bir PDF seçin, gerisi hazır.</p>
         <button class="pill primary" id="empty-add">PDF Seç</button>
+      </section>
+
+      <section class="connect" id="connect" hidden>
+        <div>
+          <h2>Sunucunuza bağlanın</h2>
+          <p>Sunucudaki kitapların hepsi burada görünsün.</p>
+        </div>
+        <button class="pill primary" id="connect-go">Bağlan</button>
       </section>
     </main>
   </div>
+
+  <!-- Yan menü -->
+  <dialog class="drawer" id="drawer" aria-label="Menü">
+    <div class="drawer-view">
+      <button class="round" id="drawer-close" aria-label="Menüyü kapat"><svg class="icon"><use href="#i-close"/></svg></button>
+      <nav id="drawer-body"></nav>
+    </div>
+  </dialog>
+
+  <!-- Kitap sayfası -->
+  <dialog class="fullpage" id="detail" aria-labelledby="detail-title">
+    <div class="fullpage-view" id="detail-view">
+      <button class="round detail-back" id="detail-back" aria-label="Geri" autofocus><svg class="icon"><use href="#i-left"/></svg></button>
+      <div id="detail-body"></div>
+    </div>
+  </dialog>
 
   <!-- Okuyucu -->
   <div class="reader" id="reader" role="dialog" aria-modal="true" aria-labelledby="reader-title">
@@ -129,16 +184,78 @@
         <div class="fields">
           <label>Başlık <input type="text" id="field-title" required maxlength="200" autocomplete="off"></label>
           <label>Yazar <input type="text" id="field-author" maxlength="120" autocomplete="off" placeholder="İsteğe bağlı"></label>
+          <label>Tür <select id="field-kind"><option value="">Seçilmedi</option></select></label>
         </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- Profili Yönet ve Avatar Seçin -->
+  <dialog class="fullpage" id="profile-page" aria-labelledby="profile-title">
+    <form class="fullpage-view" id="profile-form" novalidate>
+      <header class="fullpage-bar">
+        <button type="button" id="profile-cancel">Vazgeç</button>
+        <h2 id="profile-title" tabindex="-1" autofocus></h2>
+      </header>
+      <div class="profile-body">
+        <button type="button" class="profile-face" id="avatar-open" aria-label="Avatarı değiştir">
+          <span id="profile-face"></span>
+          <span class="profile-pencil"><svg class="icon"><use href="#i-edit"/></svg></span>
+        </button>
+        <div class="profile-fields">
+          <label class="group-title" for="profile-name">Profil Adı</label>
+          <div class="name-field">
+            <input type="text" id="profile-name" maxlength="24" autocomplete="off" placeholder="Adınız">
+            <button type="button" id="profile-clear" aria-label="Adı temizle" hidden><svg class="icon"><use href="#i-close"/></svg></button>
+          </div>
+          <h3 class="group-title">Profil Ayarları</h3>
+          <label class="group-row">
+            <span>Profil Kilidi<small>Bu profile girmek için PIN gerekir. PIN unutulursa profil açılamaz.</small></span>
+            <input type="checkbox" role="switch" class="switch" id="profile-lock">
+          </label>
+          <button type="button" class="group-row" id="profile-delete">Profili Sil</button>
+          <div id="profile-data">
+          <h3 class="group-title">Kitaplık</h3>
+          <label class="group-row">
+            <span>Veriler<small id="profile-place-text"></small></span>
+            <input type="checkbox" role="switch" class="switch" id="profile-place" aria-describedby="profile-place-note">
+          </label>
+          <p class="group-note" id="profile-place-note" role="status"></p>
+          </div>
+          <button type="submit" class="fullpage-done" id="profile-save"></button>
+        </div>
+      </div>
+    </form>
+    <div class="fullpage-view" id="avatar-page" hidden>
+      <header class="fullpage-bar">
+        <button type="button" class="back" id="avatar-back"><svg class="icon"><use href="#i-left"/></svg>Geri</button>
+        <h2>Avatar Seçin</h2>
+      </header>
+      <div class="avatar-rows" id="avatar-rows"></div>
+    </div>
+  </dialog>
+
+  <!-- Profil kilidi -->
+  <dialog class="fullpage" id="pin" aria-labelledby="pin-title" aria-describedby="pin-text">
+    <div class="fullpage-view pin-view">
+      <header class="fullpage-bar"><button type="button" id="pin-cancel">Vazgeç</button></header>
+      <div class="pin-body">
+        <span class="pin-face" id="pin-face"></span>
+        <h2 id="pin-title" tabindex="-1" autofocus></h2>
+        <p id="pin-text" role="status"></p>
+        <div class="pin-dots" id="pin-dots" role="img"></div>
+        <div class="pin-keys" id="pin-keys">
+          <button type="button" class="pin-delete" id="pin-delete">Sil</button>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <!-- Sesli kitap -->
   <dialog class="sheet" id="listen" aria-labelledby="listen-title">
     <div class="sheet-bar">
       <span></span>
-      <h2 id="listen-title">Sesli Kitap</h2>
+      <h2 id="listen-title" tabindex="-1" autofocus>Sesli Kitap</h2>
       <button type="button" id="listen-close">Bitti</button>
     </div>
     <div class="sheet-body" id="listen-body"></div>
@@ -148,15 +265,16 @@
     <form id="server-form" novalidate>
       <div class="sheet-bar">
         <button type="button" id="server-cancel">Vazgeç</button>
-        <h2 id="server-title">Seslendirme Sunucusu</h2>
+        <h2 id="server-title">Sunucu Bağlantısı</h2>
         <button type="submit" id="server-save">Bağlan</button>
       </div>
       <div class="sheet-body">
-        <p class="server-help">Kitapları sese çeviren kendi sunucunuzun adresi. Yalnızca bu cihazda saklanır.</p>
+        <p class="server-help" id="server-help"></p>
         <div class="fields">
-          <label>Adres <input type="url" id="server-field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label>
+          <label>Bağlantı <input type="text" inputmode="url" id="server-field" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Buraya yapıştırın"></label>
         </div>
         <p class="server-error" id="server-error" role="status"></p>
+        <button type="button" class="pill danger wide" id="server-leave">Bağlantıyı Kes</button>
       </div>
     </form>
   </dialog>
@@ -173,6 +291,43 @@
   </section>
   <audio id="audio" preload="metadata"></audio>
 
+  <!-- Hazır ses dosyaları -->
+  <dialog class="sheet" id="voice" aria-labelledby="voice-title">
+    <form id="voice-form" novalidate>
+      <div class="sheet-bar">
+        <button type="button" id="voice-cancel">Vazgeç</button>
+        <h2 id="voice-title" tabindex="-1" autofocus>Ses Dosyaları</h2>
+        <button type="submit" id="voice-save">Bitti</button>
+      </div>
+      <div class="sheet-body" id="voice-body"></div>
+    </form>
+  </dialog>
+
+  <!-- Yönetici -->
+  <dialog class="sheet" id="login" aria-labelledby="login-title">
+    <form id="login-form" novalidate>
+      <div class="sheet-bar">
+        <button type="button" id="login-cancel">Vazgeç</button>
+        <h2 id="login-title">Yönetici Girişi</h2>
+        <button type="submit" id="login-save">Gir</button>
+      </div>
+      <div class="sheet-body">
+        <input type="text" autocomplete="username" value="yonetici" hidden>
+        <div class="fields"><label>Parola <input type="password" id="login-field" autocomplete="current-password"></label></div>
+        <p class="server-error" id="login-error" role="status"></p>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="fullpage" id="admin" aria-labelledby="admin-title">
+    <div class="fullpage-view">
+      <header class="fullpage-bar">
+        <button type="button" class="back" id="admin-back"><svg class="icon"><use href="#i-left"/></svg>Kütüphane</button>
+        <h2 id="admin-title" tabindex="-1" autofocus>Yönetici Paneli</h2>
+      </header>
+      <div class="admin" id="admin-body"></div>
+    </div>
+  </dialog>
+
   <!-- Uyarı -->
   <dialog class="alert" id="alert" role="alertdialog" aria-labelledby="alert-title" aria-describedby="alert-text">
     <h2 id="alert-title"></h2>
@@ -188,6 +343,9 @@
 
   <input type="file" id="pick-pdf" accept="application/pdf,.pdf" hidden>
   <input type="file" id="pick-cover" accept="image/jpeg,image/png,image/webp" hidden>
+  <input type="file" id="pick-audio" accept="audio/*,.mp3,.m4a,.m4b,.wav" multiple hidden>
+  <input type="file" id="pick-pdfs" accept="application/pdf,.pdf" multiple hidden>
+  <input type="file" id="pick-photo" accept="image/*" hidden>
   <input type="file" id="pick-backup" accept=".klib" hidden>
 
   <script src="scripts/db.js"></script>
@@ -196,7 +354,15 @@
   <script src="scripts/ui.js"></script>
   <script src="scripts/reader.js"></script>
   <script src="scripts/library.js"></script>
+  <script src="scripts/server.js"></script>
   <script src="scripts/listen.js"></script>
+  <script src="scripts/shelf.js"></script>
+  <script src="scripts/voice.js"></script>
+  <script src="scripts/admin.js"></script>
+  <script src="scripts/cloud.js"></script>
+  <script src="scripts/avatars.js"></script>
+  <script src="scripts/pin.js"></script>
+  <script src="scripts/profiles.js"></script>
   <script src="scripts/app.js"></script>
 </body>
 </html>

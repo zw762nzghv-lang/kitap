@@ -52,7 +52,7 @@ const Reader = (() => {
     scroller.focus({ preventScroll: true });
 
     try {
-      const file = await DB.getFile(book.id);
+      const file = await Cloud.getFile(book);
       if (!file?.pdf) throw new Error("missing-pdf");
       const opened = await Pdf.open(file.pdf);
       if (id !== session) return opened.close();
@@ -75,6 +75,8 @@ const Reader = (() => {
       UI.toast(
         err.message === "pdfjs-unavailable"
           ? "Kitabı açmak için bir kez internete bağlanın."
+          : Cloud.onServer(Profiles.current) && err.name !== "InvalidPDFException"
+            ? "Kitap açılamadı. Bu cihazda yoksa Tailscale'i açıp yeniden deneyin."
           : "Kitap açılamadı. Dosya bozuk olabilir."
       );
       close();
@@ -256,7 +258,7 @@ const Reader = (() => {
     if (!saveTimer) return;
     clearTimeout(saveTimer);
     saveTimer = null;
-    DB.putBook(book).catch((err) => console.error("İlerleme kaydedilemedi:", err));
+    Library.touch(book).catch((err) => console.error("İlerleme kaydedilemedi:", err));
   }
 
   function setZoom(next) {

@@ -3,21 +3,47 @@
 
 (() => {
   // --- üst çubuk ---
-  new IntersectionObserver(
-    ([entry]) => $("topbar").classList.toggle("scrolled", !entry.isIntersecting),
-    { rootMargin: "-52px 0px 0px" }
-  ).observe($("title"));
+  const shade = () => $("topbar").classList.toggle("scrolled", scrollY > 24);
+  addEventListener("scroll", shade, { passive: true });
+  shade();
 
-  $("add").addEventListener("click", Library.add);
+  $("home").addEventListener("click", () => Library.go("home"));
+  $("find").addEventListener("click", () => Library.go("search"));
+  $("mylist").addEventListener("click", () => Library.go("list"));
+  $("back").addEventListener("click", () => Library.go("home"));
+  $("connect-go").addEventListener("click", () => Server.ask());
   $("empty-add").addEventListener("click", Library.add);
 
-  $("more").addEventListener("click", () => UI.openMenu($("more"), [
-    themePicker(),
-    el("hr"),
-    { label: "Seslendirme Sunucusu", icon: "listen", action: () => Listen.askAddress() },
-    { label: "Yedekle", icon: "down", action: backup },
-    { label: "Geri Yükle", icon: "restore", action: () => $("pick-backup").click() },
-  ]));
+  // --- yan menü ---
+  const drawer = $("drawer");
+  $("more").addEventListener("click", () => {
+    const line = (label, name, action) => {
+      const button = el("button", { className: "drawer-item" }, icon(name), label);
+      button.addEventListener("click", () => {
+        drawer.close();
+        action();
+      });
+      return button;
+    };
+    $("drawer-body").replaceChildren(
+      line("Ana Sayfa", "home", () => Library.go("home")),
+      line("Ara", "search", () => Library.go("search")),
+      line("Listem", "bookmark", () => Library.go("list")),
+      line("İndirilenler", "down", () => Library.go("downloads")),
+      line("Kitap Ekle", "plus", Library.add),
+      el("hr"),
+      line("Profili Düzenle", "person", Profiles.edit),
+      line("Sunucu Bağlantısı", "server", () => Server.ask()),
+      line("Yedekle", "share", backup),
+      line("Geri Yükle", "restore", () => $("pick-backup").click()),
+      ...(Server.address() ? [Server.admin() ? line("Yönetici Paneli", "admin", Admin.open) : line("Yönetici Girişi", "lock", Admin.login)] : []),
+      el("hr"),
+      el("p", { textContent: "Görünüm" }),
+      themePicker());
+    drawer.showModal();
+  });
+  drawer.addEventListener("click", (e) => e.target === drawer && drawer.close());
+  $("drawer-close").addEventListener("click", () => drawer.close());
 
   function themePicker() {
     const modes = { system: "Sistem", light: "Açık", dark: "Koyu" };
@@ -40,7 +66,7 @@
   async function backup() {
     try {
       const count = await Backup.exportAll();
-      UI.toast(`${count} kitap yedeklendi.`);
+      UI.toast(`${Profiles.current.name}: ${count} kitap yedeklendi.`);
     } catch (err) {
       if (err.message === "empty") return UI.toast("Yedeklenecek kitap yok.");
       console.error("Yedekleme hatası:", err);
@@ -64,6 +90,7 @@
       if (!ok) return;
       const count = await Backup.restore(file, archive);
       await Library.load();
+      Cloud.queue();
       UI.toast(single ? "Kitap eklendi." : `${count} kitap geri yüklendi.`);
     } catch (err) {
       console.error("İçe aktarma hatası:", err);
@@ -75,7 +102,7 @@
   Library.onPick($("pick-backup"), importFile);
 
   // --- başlangıç ---
-  Library.load().then(Listen.poll).catch((err) => {
+  Profiles.start().then(Server.fromLocation).catch((err) => {
     console.error("Kitaplar yüklenemedi:", err);
     UI.toast("Kitaplık açılamadı.");
   });
@@ -92,6 +119,7 @@
 
   // .klib dosyasına dokununca uygulama açılırsa (destekleyen platformlarda)
   window.launchQueue?.setConsumer(async ({ files = [] }) => {
+    await Profiles.ready;
     for (const handle of files) await importFile(await handle.getFile());
   });
 })();

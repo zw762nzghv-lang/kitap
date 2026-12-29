@@ -15,7 +15,7 @@ const Backup = (() => {
     const blobs = [];
 
     for (const book of books) {
-      const pdf = (await DB.getFile(book.id))?.pdf;
+      const pdf = (await Cloud.getFile(book))?.pdf;
       if (!pdf) {
         console.warn("PDF'i olmayan kitap atlandı:", book.title);
         continue;
@@ -25,6 +25,8 @@ const Backup = (() => {
         id: book.id,
         title: book.title,
         author: book.author,
+        kind: book.kind,
+        library: book.library,
         currentPage: book.currentPage,
         totalPages: book.totalPages,
         addedAt: book.addedAt,
@@ -61,9 +63,9 @@ const Backup = (() => {
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
 
-  /** Tüm kitaplığı indirir, kitap sayısını döndürür. */
+  /** Açık profilin kitaplığını indirir, kitap sayısını döndürür. */
   async function exportAll() {
-    const { blob, count } = await pack(await DB.getAllBooks());
+    const { blob, count } = await pack(Library.all().filter((b) => !b.library || Library.onDevice(b)));
     const d = new Date();
     const date = [d.getFullYear(), d.getMonth() + 1, d.getDate()]
       .map((n) => String(n).padStart(2, "0"))
@@ -117,7 +119,7 @@ const Backup = (() => {
     return { header, offset };
   }
 
-  /** Kitapları veritabanına yazar (aynı kimlik varsa üzerine). */
+  /** Kitapları açık profile yazar (bu profilde aynı kitap varsa üzerine). */
   async function restore(file, { header, offset }) {
     const take = (size, type) => file.slice(offset, (offset += size), type);
 
@@ -125,13 +127,20 @@ const Backup = (() => {
       const pdf = take(meta.pdfSize, meta.pdfType || "application/pdf");
       const cover = meta.coverSize > 0 ? take(meta.coverSize, meta.coverType || "image/jpeg") : null;
       // aynı kitap zaten varsa hazır sesi korunur; ses yedeğe girmez
-      const audio = meta.id ? (await DB.getBook(meta.id))?.audio : undefined;
+      const known = meta.id ? await DB.getBook(meta.id) : undefined;
+      const mine = known?.profile === Profiles.current.id;
+      const audio = mine ? known.audio : undefined;
       await DB.putBookWithFile(
         {
           ...(audio && { audio }),
-          id: meta.id || crypto.randomUUID(),
+          // başka profildeki kitabın üzerine yazılmaz
+          id: (known && !mine) || !meta.id ? crypto.randomUUID() : meta.id,
+          profile: Profiles.current.id,
+          updatedAt: Date.now(),
           title: meta.title || "Adsız",
           author: meta.author || "",
+          kind: meta.kind || "",
+          ...(meta.library && { library: meta.library }),
           coverBlob: cover,
           currentPage: meta.currentPage || 1,
           totalPages: meta.totalPages || 0,

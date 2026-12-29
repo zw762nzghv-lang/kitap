@@ -1,11 +1,11 @@
-/* Görünüm: "system" | "light" | "dark". İlk boyamadan önce çalışır, böylece parlama olmaz. */
+/* Görünüm: "system" | "light" | "dark"; seçilmediyse koyu. İlk boyamadan önce çalışır, böylece parlama olmaz. */
 "use strict";
 
 const Theme = (() => {
   const KEY = "kutuphane-theme";
   const media = matchMedia("(prefers-color-scheme: dark)");
   const stored = localStorage.getItem(KEY);
-  let mode = stored === "light" || stored === "dark" ? stored : "system";
+  let mode = ["system", "light", "dark"].includes(stored) ? stored : "dark";
 
   function apply() {
     const dark = mode === "dark" || (mode === "system" && media.matches);

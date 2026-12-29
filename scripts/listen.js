@@ -1,17 +1,14 @@
-/* Sesli kitap — PDF'i kullanıcının kendi seslendirme sunucusuna gönderir, bölümleri
-   çalar ve çevrimdışı dinlemek için cihaza indirir. Sunucu adresi yalnızca bu cihazda
-   (localStorage) durur; sunucuya ulaşılamazsa kitaplığın geri kalanı etkilenmez.
+/* Sesli kitap: kitabı sunucuda sese çevirtir, bölümleri çalar ve çevrimdışı dinlemek için
+   cihaza indirir.
 
    book.audio = { job, state, percent, left, error, total,
-                  chapters: [{ title, seconds, size, saved }], at: { chapter, time } } */
+                  chapters: [{ title, seconds, size, file, saved }], at: { chapter, time } } */
 "use strict";
 
 const Listen = (() => {
-  const ADDRESS_KEY = "seslendirme-adresi";
   const sheet = $("listen");
   const audio = $("audio");
   const bar = $("player");
-  const address = () => localStorage.getItem(ADDRESS_KEY) || "";
 
   let shown = null;            // penceresi açık olan kitap
   let playing = null;          // { book, index, url }
@@ -41,29 +38,42 @@ const Listen = (() => {
 
   /** Kitap kartında görünen kısa durum. */
   function status(book) {
-    if (uploads.has(book.id)) return `Gönderiliyor, %${uploads.get(book.id)}`;
+    if (uploads.has(book.id)) return "Gönderiliyor";
     if (book.audio?.state === "queued") return "Seslendirme sırada";
     if (book.audio?.state === "running") return `Seslendiriliyor, %${book.audio.percent}`;
     return "";
   }
 
   // --- sunucu ---
-  async function request(path, options = {}) {
-    const res = await fetch(address() + path, {
-      ...options,
-      headers: options.method === "POST" ? { "X-Seslendirme": "1" } : undefined,
-      signal: AbortSignal.timeout(options.timeout || 12000),
-    });
-    if (!res.ok) throw new Error(`http-${res.status}`);
-    return res;
-  }
-
-  const STATES = { sirada: "queued", cevriliyor: "running", bitti: "done", hata: "failed" };
+  const { address, request } = Server;
+  const STATES = { sirada: "queued", cevriliyor: "running", durdu: "paused", bitti: "done", hata: "failed" };
 
   async function persist(book) {
     // bu arada silinen kitap geri yazılmasın
     if (Library.has(book)) await DB.putBook(book);
   }
+  async function keep(book) {
+    if (Library.has(book)) await Library.touch(book);
+  }
+
+  /** Sunucudaki işten kitabın ses bilgisini üretir; was: cihazdaki eski bilgi. */
+  const fromJob = (job, was) => ({
+    ...was,
+    job: job.id,
+    gone: false,
+    state: STATES[job.durum] || "failed",
+    percent: job.toplam ? Math.floor((job.yapilan / job.toplam) * 100) : 0,
+    left: job.kalan_sn ?? null,
+    error: job.hata || "",
+    total: job.bolum_sayisi || 0,
+    chapters: job.bolumler.map((c, i) => {
+      const file = c.dosya ?? i + 1; // bölümün sırası değişse de dosyası değişmez
+      return {
+        title: c.ad || `Bölüm ${i + 1}`, seconds: c.sn, size: c.bayt, file,
+        saved: was?.chapters.find((w, n) => (w.file ?? n + 1) === file)?.saved || false,
+      };
+    }),
+  });
 
   /** Sunucudaki durumu kitaplara işler; değişen varsa kaydeder. */
   async function sync() {
@@ -79,15 +89,7 @@ const Listen = (() => {
         if (a.state !== "done") a.state = "done";
         if (!a.chapters.some((c) => c?.saved)) delete book.audio;
       } else {
-        a.gone = false;
-        a.state = STATES[job.durum] || "failed";
-        a.percent = job.toplam ? Math.floor((job.yapilan / job.toplam) * 100) : 0;
-        a.left = job.kalan_sn ?? null;
-        a.error = job.hata || "";
-        a.total = job.bolum_sayisi || 0;
-        a.chapters = job.bolumler.map((c, i) => ({
-          title: c.ad || `Bölüm ${i + 1}`, seconds: c.sn, size: c.bayt, saved: a.chapters[i]?.saved || false,
-        }));
+        Object.assign(a, fromJob(job, a));
       }
       if (JSON.stringify(book.audio) !== before) await persist(book);
     }
@@ -122,48 +124,30 @@ const Listen = (() => {
 
   // --- gönderme ---
   async function send(book) {
-    const file = (await DB.getFile(book.id))?.pdf;
-    if (!file) return UI.toast("Kitabın dosyası bulunamadı.");
     uploads.set(book.id, 0);
     refresh();
     try {
-      const { id } = await new Promise((resolve, reject) => {
-        const x = new XMLHttpRequest();
-        x.open("POST", `${address()}/api/yukle`);
-        x.setRequestHeader("X-Seslendirme", "1");
-        x.setRequestHeader("X-Ad", encodeURIComponent(book.title));
-        x.setRequestHeader("X-Hiz", speed);
-        x.setRequestHeader("Content-Type", "application/pdf");
-        x.upload.onprogress = (e) => {
-          const percent = Math.floor((e.loaded / e.total) * 100);
-          if (percent === uploads.get(book.id)) return;
-          uploads.set(book.id, percent);
-          refresh();
-        };
-        x.onload = () => {
-          let body = {};
-          try { body = JSON.parse(x.responseText); } catch { /* boş yanıt */ }
-          if (x.status === 200) resolve(body);
-          else reject(Object.assign(new Error("rejected"), { text: body.hata }));
-        };
-        x.onerror = () => reject(new Error("network"));
-        x.send(file);
-      });
+      // sunucu kitabın kendisindeki kopyayı kullanır; kitap henüz orada değilse önce gönderilir
+      if (!book.library || book.share) await Library.publish(book);
+      if (book.share) throw new Error("not-shared");
+      const { id } = await (await Server.post(`/api/kutuphane/${book.library}/seslendir`, { hiz: speed }, 60000)).json();
       book.audio = { job: id, state: "queued", percent: 0, chapters: [], at: null };
-      await persist(book);
+      await keep(book);
     } catch (err) {
       console.error("Seslendirmeye gönderilemedi:", err);
-      UI.toast(err.text || "Sunucuya ulaşılamadı. Tailscale açık mı?");
+      UI.toast(Server.reason(err, "Sunucuya ulaşılamadı."));
     } finally {
       uploads.delete(book.id);
       refresh();
       poll();
+      Shelf.refresh();
     }
   }
 
   // --- cihaza indirme ---
-  const key = (book, index) => `${book.id}/${index + 1}`;
-  const source = (book, index) => `${address()}/mp3/${book.audio.job}/${index + 1}`;
+  const fileOf = (book, index) => book.audio.chapters[index].file ?? index + 1;
+  const key = (book, index) => `${book.id}/${fileOf(book, index)}`;
+  const source = (book, index) => Server.media(`/mp3/${book.audio.job}/${fileOf(book, index)}`);
 
   async function download(book, index) {
     const id = key(book, index);
@@ -171,10 +155,10 @@ const Listen = (() => {
     downloads.add(id);
     refresh();
     try {
-      const res = await request(`/mp3/${book.audio.job}/${index + 1}`, { timeout: 600000 });
+      const res = await request(`/mp3/${book.audio.job}/${fileOf(book, index)}`, { timeout: 600000 });
       const blob = await res.blob();
       if (!Library.has(book) || !book.audio) return false;
-      await DB.putAudio(id, book.id, new Blob([blob], { type: "audio/mpeg" }));
+      await DB.putAudio(id, book.id, new Blob([blob], { type: res.headers.get("Content-Type") || "audio/mpeg" }));
       book.audio.chapters[index].saved = true;
       await persist(book);
       return true;
@@ -195,24 +179,28 @@ const Listen = (() => {
   }
 
   async function removeAudio(book) {
+    const running = busy(book);
     const ok = await UI.confirm({
-      title: "Ses silinsin mi?",
-      text: `“${book.title}” kitabının sesi bu cihazdan ve sunucudan silinecek. Kitabın kendisi kalır.`,
-      ok: "Sil",
+      title: running ? "Seslendirme durdurulsun mu?" : "Ses silinsin mi?",
+      text: running
+        ? `“${book.title}” için şimdiye kadar hazırlanan ses de silinecek. Kitabın kendisi kalır.`
+        : `“${book.title}” kitabının sesi bu cihazdan ve sunucudan, yani herkesten silinecek. Kitabın kendisi kalır.`,
+      ok: running ? "Durdur" : "Sil",
       danger: true,
     });
     if (!ok || !book.audio) return;
     if (!book.audio.gone) {
       try {
-        await request(`/api/sil/${book.audio.job}`, { method: "POST" });
+        await Server.post(`/api/ses/${book.audio.job}/sil`);
       } catch (err) {
-        if (err.message !== "http-404") return UI.toast("Sunucuya ulaşılamadı, ses silinmedi.");
+        if (err.message !== "http-404") return UI.toast(Server.reason(err, "Sunucuya ulaşılamadı, ses silinmedi."));
       }
     }
     if (playing?.book === book) stop();
     delete book.audio;
     await DB.deleteAudio(book.id);
-    await persist(book);
+    await keep(book);
+    await Shelf.refresh();
     refresh();
   }
 
@@ -279,7 +267,7 @@ const Listen = (() => {
     if (!playing?.book.audio || !audio.duration) return;
     savedAt = performance.now();
     playing.book.audio.at = { chapter: playing.index, time };
-    persist(playing.book).catch((err) => console.warn("Konum kaydedilemedi:", err));
+    keep(playing.book).catch((err) => console.warn("Konum kaydedilemedi:", err));
   }
 
   function tick() {
@@ -350,7 +338,7 @@ const Listen = (() => {
 
   // --- pencere ---
   function open(book) {
-    if (!address() && !ready(book)) return askAddress(() => open(book));
+    if (!address() && !ready(book)) return Server.ask(() => open(book));
     shown = book;
     renderSheet();
     if (!sheet.open) sheet.showModal();
@@ -410,6 +398,9 @@ const Listen = (() => {
   function renderSheet() {
     const book = shown;
     const a = book.audio;
+    const entry = Shelf.state === "online" ? Shelf.entries.find((e) => e.id === book.library) : null;
+    // sesi ekleyen kişi ve yönetici değiştirir; sunucudan kalkmış ses yalnızca cihazdan silinir
+    const mine = a && (a.gone || (entry?.is === a.job && entry.sesDuzen));
     const parts = [el("p", { className: "listen-book", textContent: book.title })];
     const note = (text, className = "") => el("p", { className: `listen-note ${className}`, textContent: text });
     const meter = (percent) => {
@@ -419,14 +410,16 @@ const Listen = (() => {
     };
 
     if (uploads.has(book.id)) {
-      parts.push(meter(uploads.get(book.id)), note(`Sunucuya gönderiliyor, %${uploads.get(book.id)}. Bitene kadar uygulamayı kapatmayın.`));
+      parts.push(note("Sunucuya gönderiliyor. Bitene kadar uygulamayı kapatmayın."));
     } else if (!a || a.state === "failed") {
       if (a) parts.push(note(a.error || "Seslendirme tamamlanamadı.", "error"));
       parts.push(
-        note("Kitap sunucunuzda sese çevrilir. Uzun kitaplar birkaç saat sürebilir, beklerken uygulamayı kapatabilirsiniz."),
-        speedPicker(), pill("Seslendir", "primary wide", () => send(book)));
+        note("Kitap sunucunuzda sese çevrilir. Uzun kitaplar birkaç saat sürebilir, beklerken uygulamayı kapatabilirsiniz. Elinizde hazır ses varsa onu da yükleyebilirsiniz."),
+        speedPicker(), pill("Seslendir", "primary wide", () => send(book)),
+        entry ? pill("Hazır Ses Yükle", "wide", () => { sheet.close(); Voice.open(entry); }) : null);
     } else {
       if (a.state === "queued") parts.push(note("Sırada bekliyor."));
+      if (a.state === "paused") parts.push(note("Seslendirme durduruldu. Yönetici sürdürünce kalan bölümler hazırlanır."));
       if (a.state === "running") {
         parts.push(meter(a.percent),
           note(`%${a.percent} tamamlandı${a.left != null ? `, yaklaşık ${duration(a.left)} kaldı` : ""}`));
@@ -437,65 +430,31 @@ const Listen = (() => {
         parts.push(el("div", { className: "listen-actions" },
           continues ? pill("Devam Et", "primary", () => resume(book)) : null,
           missing && !a.gone ? pill("Tümünü İndir", "", () => downloadAll(book)) : null));
-        const count = a.state === "running" && a.total ? ` ${a.chapters.length}/${a.total}` : "";
+        const count = ["running", "paused"].includes(a.state) && a.total ? ` ${a.chapters.length}/${a.total}` : "";
         parts.push(el("h3", { textContent: `Bölümler${count}` }),
           el("ol", { className: "chapters" }, ...a.chapters.map((c, i) => chapterRow(book, c, i))));
       }
-      if (a.state === "done" || a.chapters.length) parts.push(pill("Sesi Sil", "danger wide", () => removeAudio(book)));
+      if (mine && !a.gone && a.state === "done") parts.push(pill("Bölümleri Düzenle", "wide", () => { sheet.close(); Voice.open(entry); }));
+      if (mine) parts.push(pill(busy(book) ? "Seslendirmeyi Durdur" : "Sesi Sil", "danger wide", () => removeAudio(book)));
     }
     if (unreachable && a) parts.splice(1, 0, note("Sunucuya ulaşılamıyor. İndirilen bölümleri dinleyebilirsiniz.", "error"));
 
     const body = $("listen-body");
     const focused = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     const top = body.scrollTop;
-    body.replaceChildren(...parts);
+    body.replaceChildren(...parts.filter(Boolean));
     body.scrollTop = top;
     if (focused) body.querySelector(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
   }
 
-  // --- sunucu adresi ---
-  const server = $("server");
-  let afterAddress = null;
-
-  function askAddress(next) {
-    afterAddress = next || null;
-    $("server-field").value = address();
-    $("server-error").textContent = "";
-    server.showModal();
-  }
-  $("server-cancel").addEventListener("click", () => server.close());
-  $("server-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const fail = (text) => { $("server-error").textContent = text; };
-    let value = $("server-field").value.trim();
-    if (!value) {
-      localStorage.removeItem(ADDRESS_KEY);
-      return server.close();
-    }
-    if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
-    let url;
-    try { url = new URL(value); } catch { return fail("Bu adres geçerli değil."); }
-    if (location.protocol === "https:" && url.protocol !== "https:") {
-      return fail("Adres https:// ile başlamalı.");
-    }
-    $("server-save").disabled = true;
-    fail("Bağlanılıyor…");
-    try {
-      const res = await fetch(`${url.origin}/api/isler`, { signal: AbortSignal.timeout(12000) });
-      if (!res.ok || !Array.isArray(await res.json())) throw new Error("unexpected");
-      localStorage.setItem(ADDRESS_KEY, url.origin);
-      server.close();
-      UI.toast("Sunucuya bağlandı.");
-      afterAddress?.();
-      poll();
-    } catch (err) {
-      console.warn("Sunucu denemesi başarısız:", err);
-      fail("Bağlanılamadı. Tailscale açık mı, adres doğru mu bakın.");
-    } finally {
-      $("server-save").disabled = false;
-    }
-  });
-
   paintState();
-  return { open, status, ready, resume, askAddress, poll, stopFor: (book) => playing?.book === book && stop() };
+  /** Profil değişirken: ses durur. */
+  function leave() {
+    if (playing) stop();
+  }
+
+  return {
+    leave, fromJob, downloadAll, sync, uploading: () => uploads.size > 0,
+    open, status, ready, resume, poll, stopFor: (book) => playing?.book === book && stop(),
+  };
 })();

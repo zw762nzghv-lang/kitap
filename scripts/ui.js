@@ -21,7 +21,10 @@ const UI = (() => {
   let toastTimer = null;
   function toast(text) {
     const node = $("toast");
+    // açık tam sayfanın altında kalmasın
+    ([...document.querySelectorAll(".fullpage[open]")].at(-1) || document.body).append(node);
     node.textContent = text;
+    void node.offsetWidth;
     node.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => node.classList.remove("show"), 3200);
@@ -66,6 +69,8 @@ const UI = (() => {
         return row;
       })
     );
+    // pencere açıkken dışındaki her şey dokunulmaz olur; menü pencerenin içinde açılır
+    (button.closest("dialog") || document.body).append(menu);
     menu.showPopover();
 
     const box = button.getBoundingClientRect();

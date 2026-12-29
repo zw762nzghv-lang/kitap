@@ -1,6 +1,7 @@
 /* Sesli kitap: bölüm penceresi, alttaki oynatıcı, sunucu adresi */
 
 #listen form, #listen { overflow: hidden; }
+#listen-title:focus-visible { outline: 0; }
 #listen[open] { display: flex; flex-direction: column; }
 #listen .sheet-body { overflow-y: auto; overscroll-behavior: contain; }
 

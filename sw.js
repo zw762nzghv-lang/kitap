@@ -2,7 +2,7 @@
    fontlar ilk kullanımda cache'lenir; sonrasında her şey çevrimdışı çalışır. */
 "use strict";
 
-const CACHE_NAME = "kutuphane-v12";
+const CACHE_NAME = "kutuphane-v18";
 
 const PRECACHE = [
   "./",
@@ -11,9 +11,12 @@ const PRECACHE = [
   "./styles/tokens.css",
   "./styles/base.css",
   "./styles/library.css",
+  "./styles/detail.css",
   "./styles/reader.css",
   "./styles/overlays.css",
   "./styles/listen.css",
+  "./styles/profiles.css",
+  "./styles/admin.css",
   "./scripts/theme.js",
   "./scripts/db.js",
   "./scripts/pdf.js",
@@ -21,7 +24,15 @@ const PRECACHE = [
   "./scripts/ui.js",
   "./scripts/reader.js",
   "./scripts/library.js",
+  "./scripts/server.js",
   "./scripts/listen.js",
+  "./scripts/voice.js",
+  "./scripts/admin.js",
+  "./scripts/shelf.js",
+  "./scripts/cloud.js",
+  "./scripts/avatars.js",
+  "./scripts/pin.js",
+  "./scripts/profiles.js",
   "./scripts/app.js",
   "./assets/icons/favicon.svg",
   "./assets/icons/icon-192.png",
